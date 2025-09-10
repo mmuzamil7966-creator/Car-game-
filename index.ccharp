@@ -1,0 +1,97 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class CustomizationManager : MonoBehaviour
+{
+    public GameObject[] carModels; // All car models in the scene
+    public Material[] paintMaterials; // All available paint materials
+    public int paintPrice = 200; // Price for a new paint
+
+    private int currentCarIndex;
+    private int currentPaintIndex;
+
+    public Text paintPriceText;
+    public Button buyPaintButton;
+
+    void Start()
+    {
+        // Load the player's selected car and paint
+        currentCarIndex = GameManager.Instance.SelectedCarIndex;
+        currentPaintIndex = 0; // You might want to save this too
+
+        ShowSelectedCar();
+        UpdatePaintUI();
+    }
+
+    void ShowSelectedCar()
+    {
+        // Hide all cars, then show the selected one
+        for (int i = 0; i < carModels.Length; i++)
+        {
+            carModels[i].SetActive(i == currentCarIndex);
+        }
+        ApplyCurrentPaint();
+    }
+
+    void ApplyCurrentPaint()
+    {
+        Renderer carRenderer = carModels[currentCarIndex].GetComponentInChildren<Renderer>();
+        if (carRenderer != null && currentPaintIndex < paintMaterials.Length)
+        {
+            carRenderer.material = paintMaterials[currentPaintIndex];
+        }
+    }
+
+    void UpdatePaintUI()
+    {
+        // Check if the current paint is unlocked using a bitmask
+        bool isUnlocked = (GameManager.Instance.UnlockedPaintsBitmask & (1 << currentPaintIndex)) != 0;
+
+        paintPriceText.text = isUnlocked ? "OWNED" : "Price: " + paintPrice + " Coins";
+        buyPaintButton.interactable = !isUnlocked; // Can't buy if already owned
+    }
+
+    //--- UI Button Methods ---//
+    public void OnNextCarButton()
+    {
+        currentCarIndex = (currentCarIndex + 1) % carModels.Length;
+        ShowSelectedCar();
+        UpdatePaintUI();
+    }
+
+    public void OnPreviousCarButton()
+    {
+        currentCarIndex--;
+        if (currentCarIndex < 0) currentCarIndex = carModels.Length - 1;
+        ShowSelectedCar();
+        UpdatePaintUI();
+    }
+
+    public void OnNextPaintButton()
+    {
+        currentPaintIndex = (currentPaintIndex + 1) % paintMaterials.Length;
+        ApplyCurrentPaint();
+        UpdatePaintUI();
+    }
+
+    public void OnBuyPaintButton()
+    {
+        // Check if the player can afford it and doesn't already own it
+        if (GameManager.Instance.SpendCoins(paintPrice))
+        {
+            // Unlock the paint by setting the corresponding bit
+            GameManager.Instance.UnlockedPaintsBitmask |= (1 << currentPaintIndex);
+            GameManager.Instance.SavePlayerData();
+            UpdatePaintUI(); // Update UI to show it's now owned
+            Debug.Log("Paint Unlocked!");
+        }
+    }
+
+    public void OnSaveSelectionButton()
+    {
+        // Save the currently selected car
+        GameManager.Instance.SelectedCarIndex = currentCarIndex;
+        GameManager.Instance.SavePlayerData();
+        Debug.Log("Car selection saved!");
+    }
+}
